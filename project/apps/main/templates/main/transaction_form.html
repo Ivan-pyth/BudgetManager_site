@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Новая операция — BudgetManager{% endblock %}
+
+{% block content %}
+<div class="bm-container">
+  <div class="bm-head">
+    <div>
+      <h1>Новая операция</h1>
+      <p class="bm-head__sub">{{ family.name }}</p>
+    </div>
+    <a class="bm-btn bm-btn--outline" href="{% url 'main:dashboard' %}">Назад</a>
+  </div>
+
+  <section class="bm-panel" style="max-width:560px;">
+    <form method="post" class="bm-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="bm-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <button type="submit" class="bm-btn">Сохранить</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+  const kindSelect = document.getElementById("id_kind");
+  const categorySelect = document.getElementById("id_category");
+  const subcategorySelect = document.getElementById("id_subcategory");
+  if (!kindSelect || !categorySelect || !subcategorySelect) return;
+
+  const categoryKinds = {
+    {% for cat in form.fields.category.queryset %}
+      "{{ cat.pk }}": "{{ cat.kind }}"{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  const subcategoryParents = {
+    {% for sub in form.fields.subcategory.queryset %}
+      "{{ sub.pk }}": "{{ sub.category_id }}"{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  const syncSubcategories = () => {
+    const catId = categorySelect.value;
+    let valid = false;
+    for (const option of subcategorySelect.options) {
+      if (!option.value) continue;
+      const matches = Boolean(catId) && subcategoryParents[option.value] === catId;
+      option.hidden = !matches;
+      option.disabled = !matches;
+      if (matches && option.value === subcategorySelect.value) valid = true;
+    }
+    if (!valid) subcategorySelect.value = "";
+  };
+
+  const syncCategories = () => {
+    const selectedKind = kindSelect.value;
+    let valid = false;
+    for (const option of categorySelect.options) {
+      if (!option.value) continue;
+      const matches = !selectedKind || categoryKinds[option.value] === selectedKind;
+      option.hidden = !matches;
+      option.disabled = !matches;
+      if (matches && option.value === categorySelect.value) valid = true;
+    }
+    if (!valid) categorySelect.value = "";
+    syncSubcategories();
+  };
+
+  kindSelect.addEventListener("change", syncCategories);
+  categorySelect.addEventListener("change", syncSubcategories);
+  syncCategories();
+})();
+</script>
+{% endblock %}

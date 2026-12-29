@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Семья — BudgetManager{% endblock %}
+
+{% block extra_css %}
+{% endblock %}
+
+{% block content %}
+<div class="bm-container">
+  <div class="bm-head">
+    <div>
+      <h1>Управление семьёй</h1>
+      <p class="bm-head__sub">Создайте новый бюджет или присоединитесь по коду приглашения.</p>
+    </div>
+  </div>
+
+  <div class="bm-grid-2">
+    <section class="bm-panel">
+      <h2>Создать семью</h2>
+      <form method="post" class="bm-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        {{ create_form.as_p }}
+        <button type="submit" class="bm-btn">Создать семью</button>
+      </form>
+    </section>
+
+    <section class="bm-panel">
+      <h2>Войти по коду</h2>
+      <form method="post" class="bm-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="join">
+        {{ join_form.as_p }}
+        {% if join_error %}
+          <p style="color:#b00020;font-size:14px;">{{ join_error }}</p>
+        {% endif %}
+        <button type="submit" class="bm-btn bm-btn--outline">Присоединиться</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

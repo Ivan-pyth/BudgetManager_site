@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет — BudgetManager{% endblock %}
+
+{% block content %}
+<div class="bm-container">
+  <div class="bm-head">
+    <div>
+      <h1>Личный кабинет</h1>
+      <p class="bm-head__sub">
+        Аккаунт: <span class="bm-code-chip">{{ request.user.username }}</span>
+        {% if request.user.first_name %}
+          <span style="color:var(--ink-muted);">· {{ request.user.first_name }}</span>
+        {% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="bm-btn bm-btn--outline" href="{% url 'main:dashboard' %}">Дашборд</a>
+      <a class="bm-btn" href="{% url 'main:family_setup' %}">Семьи</a>
+    </div>
+  </div>
+
+  <section class="bm-kpis">
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Семьи</div>
+      <div class="bm-kpi__value">{{ memberships|length }}</div>
+    </div>
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Моих операций</div>
+      <div class="bm-kpi__value">{{ user_tx_count }}</div>
+    </div>
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Мои расходы</div>
+      <div class="bm-kpi__value">-{{ user_total_expense|floatformat:0 }} сум</div>
+    </div>
+  </section>
+
+  <section class="bm-grid-2">
+    <div class="bm-panel">
+      <h2>Данные профиля</h2>
+      <form method="post" class="bm-form">
+        {% csrf_token %}
+        <p>
+          <label for="id_first_name">Имя</label>
+          <input
+            type="text"
+            id="id_first_name"
+            name="first_name"
+            value="{{ profile_form.first_name.value|default:'' }}"
+            maxlength="150"
+          >
+        </p>
+        <p>
+          <label>Логин</label>
+          <input type="text" value="{{ request.user.username }}" disabled>
+        </p>
+        <p>
+          <label>Дата регистрации</label>
+          <input type="text" value="{{ request.user.date_joined|date:'d.m.Y' }}" disabled>
+        </p>
+        <button type="submit" class="bm-btn">Сохранить имя</button>
+      </form>
+    </div>
+
+    <div class="bm-panel">
+      <h2>Мои семьи и права</h2>
+      <table class="bm-table">
+        <thead>
+          <tr>
+            <th>Семья</th>
+            <th>Роль</th>
+            <th>Операции</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in memberships %}
+            <tr>
+              <td>{{ m.family.name }}</td>
+              <td style="color:var(--ink-muted);">{{ m.get_role_display }}</td>
+              <td>
+                {% if m.role == "owner" or m.family.created_by_id == request.user.id or m.can_add_transactions %}
+                  Разрешено
+                {% else %}
+                  <span style="color:var(--ink-muted);">Закрыто</span>
+                {% endif %}
+              </td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a class="bm-btn bm-btn--outline bm-btn--sm" href="{% url 'main:family_switch' m.family_id %}">Открыть</a>
+                <form method="post" action="{% url 'main:family_leave' m.family_id %}" class="bm-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="bm-btn bm-btn--outline bm-btn--sm">Покинуть</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">Вы пока не состоите ни в одной семье.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bm-panel bm-feed-section">
+    <h2>Мои последние операции</h2>
+    <table class="bm-table">
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>Семья</th>
+          <th>Категория</th>
+          <th>Сумма</th>
+          <th>Заметка</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in recent_user_transactions %}
+          <tr>
+            <td style="color:var(--ink-muted);white-space:nowrap;">{{ tx.created_at|date:"d.m.Y H:i" }}</td>
+            <td>{{ tx.family.name }}</td>
+            <td>{{ tx.category.name }}</td>
+            <td style="white-space:nowrap;">
+              {% if tx.category.kind == "expense" %}-{% else %}+{% endif %}{{ tx.amount|floatformat:0 }} сум
+            </td>
+            <td>{{ tx.note|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">Операций пока нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

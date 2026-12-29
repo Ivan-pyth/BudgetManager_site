@@ -1,0 +1,28 @@
+<footer class="bm-footer">
+  <div class="bm-container bm-footer__grid">
+    <div>
+      <div class="bm-brand bm-brand--sm">BudgetManager</div>
+      <p class="bm-footer__desc">
+        Совместный семейный учёт доходов, расходов и личных вкладов без лишнего шума.
+      </p>
+    </div>
+
+    <div class="bm-footer__col">
+      <div class="bm-footer__title">Разделы</div>
+      {% if user.is_authenticated %}
+        <a href="{% url 'main:dashboard' %}">Дашборд</a>
+        <a href="{% url 'main:transaction_create' %}">Новая операция</a>
+        <a href="{% url 'main:family_setup' %}">Управление семьёй</a>
+      {% else %}
+        <a href="{% url 'users:login' %}">Вход в аккаунт</a>
+        <a href="{% url 'users:register' %}">Регистрация</a>
+      {% endif %}
+    </div>
+
+    <div class="bm-footer__col">
+      <div class="bm-footer__title">Статус</div>
+      <span class="bm-footer__muted">Django · Modular Apps</span>
+      <span class="bm-footer__muted">© <span data-year>2026</span> BudgetManager</span>
+    </div>
+  </div>
+</footer>

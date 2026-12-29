@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}{{ family.name }} — BudgetManager{% endblock %}
+
+{% block content %}
+<div class="bm-container">
+  <div class="bm-head">
+    <div>
+      <h1>{{ family.name }}</h1>
+      <p class="bm-head__sub">
+        Код приглашения:
+        <span class="bm-code-chip" data-invite-code>{{ family.invite_code }}</span>
+        <button type="button" class="bm-btn bm-btn--outline bm-btn--sm" data-copy="{{ family.invite_code }}">Копировать</button>
+      </p>
+      <p class="bm-head__sub">
+        Добавление операций:
+        {% if can_add_transactions %}
+          <strong>разрешено</strong>
+        {% else %}
+          <span class="bm-muted">закрыто владельцем</span>
+        {% endif %}
+      </p>
+    </div>
+    <div class="bm-head__actions">
+      <a class="bm-btn bm-btn--outline" href="{% url 'main:family_setup' %}">Семьи</a>
+      {% if can_add_transactions %}
+        <a class="bm-btn" href="{% url 'main:transaction_create' %}">+ Добавить операцию</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if memberships|length > 1 %}
+    <div class="bm-panel bm-switcher">
+      <span class="bm-switcher__label">Семья:</span>
+      <div class="bm-switcher__list">
+        {% for m in memberships %}
+          <a
+            class="bm-btn bm-btn--sm {% if m.family_id == family.id %}bm-btn--active{% else %}bm-btn--outline{% endif %}"
+            href="{% url 'main:family_switch' m.family_id %}"
+          >
+            {{ m.family.name }}
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <section class="bm-kpis">
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Доходы</div>
+      <div class="bm-kpi__value">+{{ total_income|floatformat:0 }} сум</div>
+      <div class="bm-kpi__meta">Всего поступлений</div>
+    </div>
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Расходы</div>
+      <div class="bm-kpi__value">-{{ total_expense|floatformat:0 }} сум</div>
+      <div class="bm-kpi__meta">Всего списаний</div>
+    </div>
+    <div class="bm-kpi">
+      <div class="bm-kpi__label">Баланс</div>
+      <div class="bm-kpi__value">{{ balance|floatformat:0 }} сум</div>
+      <div class="bm-kpi__meta">Старт: {{ family.opening_balance|default:0|floatformat:0 }} сум</div>
+    </div>
+  </section>
+
+  <section class="bm-grid-3">
+    <div class="bm-panel">
+      <div class="bm-panel__head">
+        <h2>Состав семьи</h2>
+        <span class="bm-panel__meta">{{ family_memberships|length }}</span>
+      </div>
+      <table class="bm-table">
+        <thead>
+          <tr>
+            <th>Участник</th>
+            <th>Роль</th>
+            {% if can_manage_family %}<th class="bm-num">Доступ</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in family_memberships %}
+            <tr>
+              <td>
+                {{ m.user.username }}
+                {% if m.user_id == request.user.id %}<span class="bm-muted"> (вы)</span>{% endif %}
+              </td>
+              <td class="bm-muted">{{ m.get_role_display }}</td>
+              {% if can_manage_family %}
+                <td class="bm-num">
+                  {% if m.user_id == family.created_by_id or m.role == "owner" %}
+                    <span class="bm-muted">Операции доступны</span>
+                  {% else %}
+                    <form method="post" action="{% url 'main:member_toggle_transactions' m.id %}" class="bm-inline-form">
+                      {% csrf_token %}
+                      <button type="submit" class="bm-btn bm-btn--outline bm-btn--sm">
+                        {% if m.can_add_transactions %}Запретить{% else %}Разрешить{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                  {% if m.user_id != request.user.id and m.user_id != family.created_by_id %}
+                    <form method="post" action="{% url 'main:member_remove' m.id %}" class="bm-inline-form">
+                      {% csrf_token %}
+                      <button type="submit" class="bm-btn bm-btn--outline bm-btn--sm">Удалить</button>
+                    </form>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="{% if can_manage_family %}3{% else %}2{% endif %}" class="bm-empty">Нет участников.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bm-panel">
+      <div class="bm-panel__head">
+        <h2>Кто сколько потратил</h2>
+        <span class="bm-panel__meta">Расходы</span>
+      </div>
+      <table class="bm-table">
+        <thead>
+          <tr>
+            <th>Участник</th>
+            <th class="bm-num">Сумма</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in spent_by_user %}
+            <tr>
+              <td>{{ row.user__username }}</td>
+              <td class="bm-num">-{{ row.total|floatformat:0 }} сум</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="2" class="bm-empty">Расходов пока нет.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bm-panel">
+      <div class="bm-panel__head">
+        <h2>По категориям</h2>
+        <span class="bm-panel__meta">Сводка</span>
+      </div>
+      <table class="bm-table">
+        <thead>
+          <tr>
+            <th>Категория</th>
+            <th>Тип</th>
+            <th class="bm-num">Сумма</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in category_breakdown %}
+            <tr>
+              <td>{{ item.category__name }}</td>
+              <td class="bm-muted">
+                {% if item.category__kind == "income" %}Доход{% else %}Расход{% endif %}
+              </td>
+              <td class="bm-num">
+                {% if item.category__kind == "expense" %}-{% else %}+{% endif %}{{ item.total|floatformat:0 }} сум
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="bm-empty">Операций пока нет.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bm-panel bm-feed-section">
+    <div class="bm-panel__head">
+      <h2>Лента операций</h2>
+      <div class="bm-filters" role="group" aria-label="Фильтр операций">
+        <button type="button" class="bm-btn bm-btn--sm bm-btn--active" data-filter="all">Все</button>
+        <button type="button" class="bm-btn bm-btn--outline bm-btn--sm" data-filter="income">Доходы</button>
+        <button type="button" class="bm-btn bm-btn--outline bm-btn--sm" data-filter="expense">Расходы</button>
+      </div>
+    </div>
+
+    <table class="bm-table" id="bm-tx-table">
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>Кто</th>
+          <th>Категория</th>
+          <th class="bm-num">Сумма</th>
+          <th>Заметка</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in transactions %}
+          <tr data-kind="{{ tx.category.kind }}">
+            <td class="bm-muted bm-nowrap">{{ tx.created_at|date:"d.m.Y H:i" }}</td>
+            <td>{{ tx.user.username }}</td>
+            <td>
+              <span>{{ tx.category.name }}</span>
+              {% if tx.subcategory %}
+                <span class="bm-muted"> / {{ tx.subcategory.name }}</span>
+              {% endif %}
+            </td>
+            <td class="bm-num bm-nowrap">
+              {% if tx.category.kind == "expense" %}-{% else %}+{% endif %}{{ tx.amount|floatformat:0 }} сум
+            </td>
+            <td class="bm-note">{{ tx.note|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="bm-empty">Операций пока нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+  const buttons = document.querySelectorAll("[data-filter]");
+  const rows = document.querySelectorAll("#bm-tx-table tbody tr[data-kind]");
+  if (!buttons.length || !rows.length) return;
+
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.filter;
+
+      buttons.forEach((b) => {
+        b.classList.toggle("bm-btn--active", b === btn);
+        b.classList.toggle("bm-btn--outline", b !== btn);
+      });
+
+      rows.forEach((row) => {
+        const show = kind === "all" || row.dataset.kind === kind;
+        row.style.display = show ? "" : "none";
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const text = btn.dataset.copy;
+      if (!text || !navigator.clipboard) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = "Скопировано";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      } catch (_) {}
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — BudgetManager{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="/static/css/budget.css">{% endblock %}
+
+{% block content %}
+<div class="bm-container">
+  <div class="bm-auth-card">
+    <h1 style="margin:0 0 8px;">Регистрация</h1>
+    <p class="bm-head__sub" style="margin-bottom:20px;">Создайте аккаунт для совместного бюджета.</p>
+    <form method="post" class="bm-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="bm-btn" style="width:100%;">Создать аккаунт</button>
+    </form>
+    <p style="margin-top:16px;font-size:14px;">
+      Уже есть аккаунт? <a href="{% url 'users:login' %}">Войти</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

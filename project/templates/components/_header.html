@@ -1,0 +1,41 @@
+<header class="bm-header">
+  <div class="bm-container bm-header__bar">
+    <a class="bm-brand" href="{% url 'main:dashboard' %}">
+      <span class="bm-brand__mark">BM</span>
+      <span class="bm-brand__text">BudgetManager</span>
+    </a>
+
+    <button
+      type="button"
+      class="bm-burger"
+      aria-label="Открыть меню"
+      aria-expanded="false"
+      aria-controls="bm-nav"
+      data-nav-toggle
+    >
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+    <nav id="bm-nav" class="bm-nav" data-nav>
+      {% if user.is_authenticated %}
+        <a class="bm-nav__link" href="{% url 'main:dashboard' %}" data-nav-match="/">Моя семья</a>
+        <a class="bm-nav__link" href="{% url 'main:family_setup' %}" data-nav-match="/family/">Семьи</a>
+        <a class="bm-nav__link bm-nav__cta" href="{% url 'main:transaction_create' %}" data-nav-match="/transactions/">+ Операция</a>
+        <div class="bm-nav__account">
+          <a class="bm-user-pill bm-nav__link" href="{% url 'main:profile' %}" data-nav-match="/profile/">
+            {{ user.first_name|default:user.username }}
+          </a>
+          <form action="{% url 'users:logout' %}" method="post" class="bm-inline-form">
+            {% csrf_token %}
+            <button type="submit" class="bm-btn bm-btn--ghost-light bm-btn--sm">Выйти</button>
+          </form>
+        </div>
+      {% else %}
+        <a class="bm-nav__link" href="{% url 'users:login' %}" data-nav-match="/users/login/">Войти</a>
+        <a class="bm-nav__link bm-nav__cta" href="{% url 'users:register' %}" data-nav-match="/users/register/">Регистрация</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
